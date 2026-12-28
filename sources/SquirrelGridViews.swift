@@ -203,11 +203,11 @@ final class SquirrelGridOverlayView: NSView {
     }
 
     if !drawsHighlightedText, let trackRect = layout.scrollbarTrackRect, let thumbRect = layout.scrollbarThumbRect {
-      let trackColor = NSColor.secondaryLabelColor.withAlphaComponent(0.12)
+      let trackColor = NSColor.secondaryLabelColor.withAlphaComponent(0.08)
       trackColor.setFill()
       NSBezierPath(roundedRect: trackRect, xRadius: trackRect.width / 2, yRadius: trackRect.width / 2).fill()
 
-      let thumbColor = NSColor.secondaryLabelColor.withAlphaComponent(0.45)
+      let thumbColor = NSColor.secondaryLabelColor.withAlphaComponent(0.28)
       thumbColor.setFill()
       NSBezierPath(roundedRect: thumbRect, xRadius: thumbRect.width / 2, yRadius: thumbRect.width / 2).fill()
     }
@@ -540,20 +540,26 @@ private extension SquirrelView {
       layers.shadow.isHidden = true
       layers.shadow.removeAnimation(forKey: "position")
       layers.shadow.removeAnimation(forKey: "bounds")
-      layers.cardClip.backgroundColor = nil
+      let glassAlpha = theme.backgroundColor.usingColorSpace(.sRGB)?.alphaComponent ?? 1.0
+      layers.cardClip.backgroundColor = !theme.native && glassAlpha < 0.99 ? theme.backgroundColor.cgColor : nil
       layers.cardClip.borderWidth = 0
     case .blur:
       layers.shadow.isHidden = false
       layers.shadow.backgroundColor = NSColor.clear.cgColor
-      layers.shadow.shadowOpacity = 0
+      layers.shadow.shadowOpacity = darkAppearance ? 0.45 : 0.26
+      layers.shadow.shadowRadius = 10
+      layers.shadow.shadowOffset = CGSize(width: 0, height: 5)
       applyBoxRect(targetCardRect, from: fromCardRect, to: layers.shadow, cornerRadius: cardCornerRadius, animated: shouldAnimateResize, useEaseOut: useSmoothEase)
+      applyOutsideShadow(size: targetCardRect.size, from: fromCardRect?.size, cornerRadius: cardCornerRadius, useEaseOut: useSmoothEase)
       let bgAlpha = theme.backgroundColor.usingColorSpace(.sRGB)?.alphaComponent ?? 1.0
       let tint = bgAlpha < 0.99 ? theme.backgroundColor : theme.backgroundColor.withAlphaComponent(darkAppearance ? 0.16 : 0.20)
       layers.cardClip.backgroundColor = tint.cgColor
       layers.cardClip.borderWidth = 0.5
-      layers.cardClip.borderColor = NSColor.labelColor.withAlphaComponent(darkAppearance ? 0.20 : 0.12).cgColor
+      layers.cardClip.borderColor = NSColor.labelColor.withAlphaComponent(darkAppearance ? 0.20 : 0.26).cgColor
     case .solid:
       layers.shadow.isHidden = false
+      layers.shadow.mask = nil
+      layers.shadow.shadowPath = nil
       layers.shadow.backgroundColor = theme.backgroundColor.cgColor
       layers.shadow.shadowOpacity = darkAppearance ? 0.42 : 0.18
       applyBoxRect(targetCardRect, from: fromCardRect, to: layers.shadow, cornerRadius: cardCornerRadius, animated: shouldAnimateResize, useEaseOut: false)
@@ -590,6 +596,33 @@ private extension SquirrelView {
       applyOverlaySlideAnimation(fromOffset: overlayStartOffset, useEaseOut: useSmoothEase)
     } else {
       clearOverlaySlideAnimations()
+    }
+  }
+
+  // The card is translucent, so its shadow must only be drawn around it, never under it.
+  func applyOutsideShadow(size: NSSize, from fromSize: NSSize?, cornerRadius: CGFloat, useEaseOut: Bool) {
+    func card(_ size: NSSize) -> CGPath {
+      let radius = min(cornerRadius, size.width / 2, size.height / 2)
+      return CGPath(roundedRect: NSRect(origin: .zero, size: size), cornerWidth: radius, cornerHeight: radius, transform: nil)
+    }
+    func cutout(_ size: NSSize) -> CGPath {
+      let path = CGMutablePath()
+      path.addRect(NSRect(origin: .zero, size: size).insetBy(dx: -Self.gridShadowPadding, dy: -Self.gridShadowPadding))
+      path.addPath(card(size))
+      return path
+    }
+    let shadow = gridLayers.shadow
+    let mask = gridLayers.shadowCutout
+    mask.fillRule = .evenOdd
+    if shadow.mask !== mask { shadow.mask = mask }
+    shadow.shadowPath = card(size)
+    mask.path = cutout(size)
+    if let fromSize, fromSize != size {
+      shadow.add(makeResizeAnimation(keyPath: "shadowPath", from: card(fromSize), to: card(size), useEaseOut: useEaseOut), forKey: "shadowPath")
+      mask.add(makeResizeAnimation(keyPath: "path", from: cutout(fromSize), to: cutout(size), useEaseOut: useEaseOut), forKey: "path")
+    } else {
+      shadow.removeAnimation(forKey: "shadowPath")
+      mask.removeAnimation(forKey: "path")
     }
   }
 

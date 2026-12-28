@@ -23,7 +23,7 @@ extension NSAttributedString.Key {
 }
 
 final class SquirrelView: NSView {
-  static let gridShadowPadding: CGFloat = 16
+  static let gridShadowPadding: CGFloat = 28
 
   let textView: NSTextView
   let gridOverlayView: SquirrelGridOverlayView
@@ -203,10 +203,10 @@ final class SquirrelView: NSView {
         innerBox.size.height -= theme.edgeInset.height + theme.preeditLinespace / 2 + theme.hilitedCornerRadius / 2 + 2
       }
       var outerBox = preeditRect
-      outerBox.size.height -= max(0, theme.hilitedCornerRadius + theme.borderLineWidth)
-      outerBox.size.width -= max(0, theme.hilitedCornerRadius + theme.borderLineWidth)
-      outerBox.origin.x += max(0, theme.hilitedCornerRadius + theme.borderLineWidth) / 2
-      outerBox.origin.y += max(0, theme.hilitedCornerRadius + theme.borderLineWidth) / 2
+      outerBox.size.height -= theme.highlightMargin * 2
+      outerBox.size.width -= theme.highlightMargin * 2
+      outerBox.origin.x += theme.highlightMargin
+      outerBox.origin.y += theme.highlightMargin
 
       let (leadingRect, bodyRect, trailingRect) = multilineRects(forRange: highlightedPreeditTextRange, extraSurounding: 0, bounds: outerBox)
       var (highlightedPoints, highlightedPoints2, rightCorners, rightCorners2) = linearMultilineFor(body: bodyRect, leading: leadingRect, trailing: trailingRect)
@@ -664,10 +664,10 @@ private extension SquirrelView {
     innerBox.origin.y += halfLinespace
 
     var outerBox = backgroundRect
-    outerBox.size.height -= preeditRect.size.height + max(0, theme.hilitedCornerRadius + theme.borderLineWidth) - 2 * extraExpansion
-    outerBox.size.width -= max(0, theme.hilitedCornerRadius + theme.borderLineWidth)  - 2 * extraExpansion
-    outerBox.origin.x += max(0.0, theme.hilitedCornerRadius + theme.borderLineWidth) / 2.0 - extraExpansion
-    outerBox.origin.y += preeditRect.size.height + max(0, theme.hilitedCornerRadius + theme.borderLineWidth) / 2 - extraExpansion
+    outerBox.size.height -= preeditRect.size.height + theme.highlightMargin * 2 - 2 * extraExpansion
+    outerBox.size.width -= theme.highlightMargin * 2  - 2 * extraExpansion
+    outerBox.origin.x += theme.highlightMargin - extraExpansion
+    outerBox.origin.y += preeditRect.size.height + theme.highlightMargin - extraExpansion
 
     let effectiveRadius = max(0, theme.hilitedCornerRadius + 2 * extraExpansion / theme.hilitedCornerRadius * max(0, theme.cornerRadius - theme.hilitedCornerRadius))
 

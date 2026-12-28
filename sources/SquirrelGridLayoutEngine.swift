@@ -194,7 +194,7 @@ extension SquirrelGridLayoutEngine {
       return SquirrelGridPackedRows(
         allRows: [SquirrelGridRow(rowIndex: 0, cells: collapsedRow0Cells)],
         hasHiddenCollapsedCandidates: hasHiddenCollapsed,
-        totalGridWidth: fixedGridWidth,
+        totalGridWidth: config.fitCollapsed ? collapsedGridWidth : fixedGridWidth,
         isExpanded: false,
         maxColumns: effectiveMaxCols,
         expandedColumns: config.expandedColumns,
@@ -306,7 +306,7 @@ extension SquirrelGridLayoutEngine {
     let isExpanded = packed.isExpanded
     let allRows = packed.allRows
     let totalGridWidth = packed.totalGridWidth
-    let showChevron = isExpanded || input.hasMore || packed.hasHiddenCollapsedCandidates
+    let showChevron = input.theme.gridShowChevron && (isExpanded || input.hasMore || packed.hasHiddenCollapsedCandidates)
 
     let clampedActiveRow = allRows.isEmpty ? 0 : max(0, min(input.activeRow, allRows.count - 1))
     let clampedActiveCell = (allRows.isEmpty || allRows[clampedActiveRow].cells.isEmpty)
@@ -423,7 +423,7 @@ extension SquirrelGridLayoutEngine {
 
     let visibleCount = max(1, visibleRows.count)
     var rowDividerRects = [NSRect]()
-    if isExpanded && theme.gridRowStyle == .native && visibleRows.count > 1 {
+    if isExpanded && theme.gridRowDividers && theme.gridRowStyle == .native && visibleRows.count > 1 {
       for vIdx in 0..<(visibleRows.count - 1) {
         let divY = floor(visibleRows[vIdx].frame.maxY + input.rowGap / 2)
         rowDividerRects.append(NSRect(x: gridStartX, y: divY, width: totalGridWidth, height: 0.5))
@@ -451,8 +451,10 @@ extension SquirrelGridLayoutEngine {
     var scrollbarThumbRect: NSRect?
     if isScrollable {
       let trackX = (expandButtonRect?.midX ?? (gridContentRect.maxX + input.rowBorderInsetX + 6)) - 2
-      let trackY = gridContentRect.minY + (showChevron ? rowHeight + input.rowGap : 0)
-      let trackH = max(20, gridContentRect.maxY - trackY)
+      // Without the chevron above it, the track has to stay clear of the rounded corners.
+      let trackInset = showChevron ? 0 : max(0, theme.resolvedGridCornerRadius - input.outerPadY)
+      let trackY = gridContentRect.minY + (showChevron ? rowHeight + input.rowGap : trackInset)
+      let trackH = max(20, gridContentRect.maxY - trackInset - trackY)
       let trackRect = NSRect(x: trackX, y: trackY, width: 4, height: trackH)
       let effectiveTotalRows = max(allRows.count + (input.hasMore ? 1 : 0), visibleCount)
       let thumbH = max(18, trackH * CGFloat(visibleCount) / CGFloat(effectiveTotalRows))
@@ -463,9 +465,11 @@ extension SquirrelGridLayoutEngine {
       scrollbarThumbRect = NSRect(x: trackRect.minX, y: thumbY, width: 4, height: thumbH)
     }
 
+    // Without the chevron, the slot only has to hold the scrollbar.
+    let trailingSlotWidth = theme.gridShowChevron || isScrollable ? input.chevronSlotWidth : 0
     let rightEdge = max(
       preeditRect.maxX,
-      gridContentRect.maxX + input.rowBorderInsetX + input.chevronSlotWidth
+      gridContentRect.maxX + input.rowBorderInsetX + trailingSlotWidth
     )
     let panelSize = NSSize(
       width: rightEdge + input.outerPadX,

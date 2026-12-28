@@ -48,6 +48,7 @@ struct SquirrelGridPackConfig {
   let maxRowWidth: CGFloat
   let unitRefWidth: CGFloat
   let colGap: CGFloat
+  var fitCollapsed = false
 }
 
 struct SquirrelGridLayoutBuildInput {
@@ -116,6 +117,8 @@ struct SquirrelGridMeasureSignature: Equatable {
   let gridWidth: CGFloat
   let screenWidth: CGFloat
   let borderWidth: CGFloat
+  let edgeInset: NSSize
+  let highlightMargin: CGFloat
   let gridRowStyle: SquirrelTheme.GridRowStyle
 }
 
@@ -226,6 +229,7 @@ struct SquirrelGridCellTransitionSpec {
 final class SquirrelGridLayers {
   var root: CALayer?
   let shadow = CALayer()
+  let shadowCutout = CAShapeLayer()
   let cardClip = CALayer()
   let preeditBg = CALayer()
   let preeditHighlight = CALayer()

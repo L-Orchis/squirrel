@@ -9,7 +9,7 @@ import AppKit
 
 final class SquirrelPanel: NSPanel {
   let view: SquirrelView
-  let back: NSView
+  private(set) var back: NSView
   let gridGlassBack: NSView?
   let gridBlurBack: NSVisualEffectView
   var inputController: SquirrelInputController?
@@ -538,6 +538,7 @@ private extension SquirrelPanel {
     textFrame.origin.x += theme.pagingOffset
     view.textView.frame = textFrame
 
+    useBackgroundView(blur: theme.gridBackgroundStyle == .blur)
     if theme.translucency {
       var backFrame = subviewFrame
       backFrame.size.width += theme.pagingOffset
@@ -589,8 +590,19 @@ private extension SquirrelPanel {
     return NSRange(location: startPos, length: endPos - startPos)
   }
 
-  static func makeBackgroundView() -> NSView {
-    if #available(macOS 26.0, *) {
+  // "grid_background_style: blur" keeps the pre-macOS 26 material for the classic list as well.
+  func useBackgroundView(blur: Bool) {
+    guard #available(macOS 26.0, *), blur != (back is NSVisualEffectView) else { return }
+    let newBack = Self.makeBackgroundView(blur: blur)
+    back.layer?.mask = nil
+    newBack.wantsLayer = true
+    newBack.layer?.mask = view.shape
+    contentView?.replaceSubview(back, with: newBack)
+    back = newBack
+  }
+
+  static func makeBackgroundView(blur: Bool = false) -> NSView {
+    if #available(macOS 26.0, *), !blur {
       let glassView = NSGlassEffectView()
       glassView.style = .regular
       return glassView

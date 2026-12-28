@@ -57,11 +57,18 @@ style:
   #grid_row_style: native          # native | border (color: grid_row_border_color in a color scheme)
   #grid_background_style: auto     # auto | glass | blur | solid
   #grid_paging_mode: row           # row | page
+  #grid_fit_collapsed: false       # collapsed bar hugs its candidates instead of using grid_width
+  #grid_show_chevron: true
+  #grid_row_dividers: true
 
   corner_radius: 7
   hilited_corner_radius: 0
   border_height: -2
   border_width: -2
+  # Spacing independent of the corner radii; when unset, it is derived from corner radius and border size
+  #padding_x: 11                   # text to panel edge, horizontally
+  #padding_y: 6                    # text to panel edge, vertically
+  #hilited_margin: 3               # highlighted candidate to panel edge
   # Space between candidates in stacked layout
   line_spacing: 5
   # Space between preedit and candidates in non-inline mode

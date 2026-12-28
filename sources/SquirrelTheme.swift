@@ -66,6 +66,11 @@ final class SquirrelTheme {
   private(set) var shadowSize: CGFloat = 0
   private(set) var borderWidth: CGFloat = 0
   private(set) var borderHeight: CGFloat = 0
+  // Spacing that does not depend on the corner radii. When unset, it is derived from
+  // border_width/border_height and the radii, as it always was.
+  private(set) var paddingX: CGFloat?       // text to panel edge, along the line
+  private(set) var paddingY: CGFloat?       // text to panel edge, across the line
+  private(set) var hilitedMargin: CGFloat?  // selected block to panel edge
   private(set) var linespace: CGFloat = 0
   private(set) var preeditLinespace: CGFloat = 0
   private(set) var baseOffset: CGFloat = 0
@@ -90,6 +95,9 @@ final class SquirrelTheme {
   private(set) var gridBackgroundStyle: GridBackgroundStyle = .auto
   private(set) var gridPagingMode: GridPagingMode = .row
   private(set) var gridRowBorderColor: NSColor?
+  private(set) var gridShowChevron = true
+  private(set) var gridRowDividers = true
+  private(set) var gridFitCollapsed = false // collapsed bar hugs its candidates instead of using grid_width
 
   private var fonts = [NSFont]()
   private var labelFonts = [NSFont]()
@@ -199,11 +207,16 @@ final class SquirrelTheme {
     return style as NSParagraphStyle
   }()
   private(set) lazy var edgeInset: NSSize = if self.vertical {
-    NSSize(width: borderHeight + cornerRadius, height: borderWidth + cornerRadius)
+    NSSize(width: paddingY ?? borderHeight + cornerRadius, height: paddingX ?? borderWidth + cornerRadius)
   } else {
-    NSSize(width: borderWidth + cornerRadius, height: borderHeight + cornerRadius)
+    NSSize(width: paddingX ?? borderWidth + cornerRadius, height: paddingY ?? borderHeight + cornerRadius)
   }
   private(set) lazy var borderLineWidth: CGFloat = min(borderHeight, borderWidth)
+  // Distance between the selected block and the panel edge.
+  private(set) lazy var highlightMargin: CGFloat = hilitedMargin ?? max(0, hilitedCornerRadius + borderLineWidth) / 2
+  var hasIndependentSpacing: Bool {
+    paddingX != nil || paddingY != nil || hilitedMargin != nil
+  }
   private(set) var candidateFormat: String {
     get {
       _candidateFormat
@@ -255,7 +268,7 @@ final class SquirrelTheme {
   var resolvedGridCornerRadius: CGFloat {
     switch resolvedGridBackgroundStyle {
     case .glass:
-      return max(cornerRadius, 11)
+      return hasIndependentSpacing ? cornerRadius : max(cornerRadius, 11)
     case .blur, .solid, .auto:
       return cornerRadius
     }
@@ -272,6 +285,9 @@ final class SquirrelTheme {
     showPaging ?= config.getBool("style/show_paging")
     expandableGrid ?= config.getBool("style/expandable_grid")
     gridAnimation ?= config.getBool("style/grid_animation")
+    gridShowChevron ?= config.getBool("style/grid_show_chevron")
+    gridRowDividers ?= config.getBool("style/grid_row_dividers")
+    gridFitCollapsed ?= config.getBool("style/grid_fit_collapsed")
     gridMaxColumns ?= config.getInt("style/grid_max_columns").map { max(0, $0) }
     gridExpandedColumns ?= config.getInt("style/grid_expanded_columns").map { max(0, $0) }
     gridWidth ?= config.getDouble("style/grid_width").map { max(0, $0) }
@@ -291,6 +307,9 @@ final class SquirrelTheme {
     surroundingExtraExpansion ?= config.getDouble("style/surrounding_extra_expansion")
     borderHeight ?= config.getDouble("style/border_height")
     borderWidth ?= config.getDouble("style/border_width")
+    paddingX ?= config.getDouble("style/padding_x").map { max(0, $0) }
+    paddingY ?= config.getDouble("style/padding_y").map { max(0, $0) }
+    hilitedMargin ?= config.getDouble("style/hilited_margin").map { max(0, $0) }
     linespace ?= config.getDouble("style/line_spacing")
     preeditLinespace ?= config.getDouble("style/spacing")
     baseOffset ?= config.getDouble("style/base_offset")
@@ -340,6 +359,9 @@ final class SquirrelTheme {
         showPaging ?= config.getBool("\(prefix)/show_paging")
         expandableGrid ?= config.getBool("\(prefix)/expandable_grid")
         gridAnimation ?= config.getBool("\(prefix)/grid_animation")
+        gridShowChevron ?= config.getBool("\(prefix)/grid_show_chevron")
+        gridRowDividers ?= config.getBool("\(prefix)/grid_row_dividers")
+        gridFitCollapsed ?= config.getBool("\(prefix)/grid_fit_collapsed")
         gridMaxColumns ?= config.getInt("\(prefix)/grid_max_columns").map { max(0, $0) }
         gridExpandedColumns ?= config.getInt("\(prefix)/grid_expanded_columns").map { max(0, $0) }
         gridWidth ?= config.getDouble("\(prefix)/grid_width").map { max(0, $0) }
@@ -365,6 +387,9 @@ final class SquirrelTheme {
         surroundingExtraExpansion ?= config.getDouble("\(prefix)/surrounding_extra_expansion")
         borderHeight ?= config.getDouble("\(prefix)/border_height")
         borderWidth ?= config.getDouble("\(prefix)/border_width")
+        paddingX ?= config.getDouble("\(prefix)/padding_x").map { max(0, $0) }
+        paddingY ?= config.getDouble("\(prefix)/padding_y").map { max(0, $0) }
+        hilitedMargin ?= config.getDouble("\(prefix)/hilited_margin").map { max(0, $0) }
         linespace ?= config.getDouble("\(prefix)/line_spacing")
         preeditLinespace ?= config.getDouble("\(prefix)/spacing")
         baseOffset ?= config.getDouble("\(prefix)/base_offset")

@@ -122,6 +122,8 @@ extension SquirrelPanel {
       gridWidth: theme.gridWidth,
       screenWidth: screenRect.width,
       borderWidth: theme.borderWidth,
+      edgeInset: theme.edgeInset,
+      highlightMargin: theme.highlightMargin,
       gridRowStyle: theme.gridRowStyle
     )
   }
@@ -129,15 +131,29 @@ extension SquirrelPanel {
   func gridLayoutMetrics(isExpanded: Bool) -> GridLayoutMetrics {
     currentScreen()
     let theme = view.currentTheme
-    let outerPadX: CGFloat = max(3, theme.borderWidth > 0 ? min(theme.borderWidth + 2, 5) : 4)
-    let outerPadY: CGFloat = max(3, theme.borderHeight > 0 ? min(theme.borderHeight + 2, 5) : 4)
-    let cellPadX: CGFloat = 5
-    let cellPadY: CGFloat = 2.5
-    let colGap: CGFloat = 2
+    var outerPadX: CGFloat = max(3, theme.borderWidth > 0 ? min(theme.borderWidth + 2, 5) : 4)
+    var outerPadY: CGFloat = max(3, theme.borderHeight > 0 ? min(theme.borderHeight + 2, 5) : 4)
+    var cellPadX: CGFloat = 5
+    var cellPadY: CGFloat = 2.5
+    var colGap: CGFloat = 2
+    if theme.hasIndependentSpacing {
+      // Same distances as the classic list: a cell is the selected block of that list.
+      outerPadX = theme.highlightMargin
+      outerPadY = theme.highlightMargin
+      cellPadX = max(0, theme.edgeInset.width - theme.highlightMargin)
+      cellPadY = max(0, theme.edgeInset.height - theme.highlightMargin)
+      // Keep the classic distance between candidates: two spaces, plus the one before an empty comment.
+      // The gap may be negative, in which case the padding of neighbouring cells overlaps.
+      var separator = ("  " as NSString).size(withAttributes: theme.attrs).width
+      if theme.candidateFormat.contains(" [comment]") {
+        separator += (" " as NSString).size(withAttributes: theme.labelAttrs).width
+      }
+      colGap = max(-cellPadX, separator - cellPadX * 2)
+    }
     let rowGap: CGFloat = isExpanded ? max(theme.linespace, 5) : max(theme.linespace, 3)
     let rowBorderInsetX: CGFloat = theme.gridRowStyle == .border ? 1.5 : 0
     let rowBorderInsetY: CGFloat = (isExpanded && theme.gridRowStyle == .border) ? 1.5 : 0
-    let chevronSlotWidth: CGFloat = 20
+    let chevronSlotWidth: CGFloat = theme.gridShowChevron ? 20 : 10
     let maxRowWidth = max(240, screenRect.width * 0.85 - outerPadX * 2 - chevronSlotWidth - rowBorderInsetX * 2)
     return GridLayoutMetrics(
       maxRowWidth: maxRowWidth,
@@ -210,7 +226,8 @@ extension SquirrelPanel {
       targetGridWidth: packMetrics.targetGridWidth,
       maxRowWidth: layoutMetrics.maxRowWidth,
       unitRefWidth: packMetrics.unitRefWidth,
-      colGap: layoutMetrics.colGap
+      colGap: layoutMetrics.colGap,
+      fitCollapsed: theme.gridFitCollapsed
     )
     // Reuse measured widths across lazy-loaded candidate batches so repacking stays O(delta N).
     func textWidth(of cand: SquirrelGridCandidate, slot: Int) -> CGFloat {

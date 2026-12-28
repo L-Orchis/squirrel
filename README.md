@@ -1,3 +1,72 @@
+# 自改版鼠须管
+
+在官方[鼠须管](https://github.com/rime/squirrel)的基础上，加了**展开选字**，并让**高度和圆角可以分开调**。个人自用，不是官方版本。
+
+平时是一行：
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="local/images/collapsed-dark.png">
+  <img src="local/images/collapsed-light.png" alt="收起时的候选框" width="525">
+</picture>
+
+按 <kbd>↓</kbd> 或 <kbd>=</kbd> 展开：
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="local/images/expanded-dark.png">
+  <img src="local/images/expanded-light.png" alt="展开后的候选框" width="525">
+</picture>
+
+## 和官方版有什么不同
+
+| | 官方 1.1.2 | 这一版 |
+|---|---|---|
+| 更多候选词 | 一页一页翻 | 展开成多行，方向键移动，数字键选当前行 |
+| 候选框高度 | 由圆角和边框决定，压低就得改圆角 | `padding_y` 单独调，圆角不动 |
+| 选中块到边框的距离 | 由圆角和边框决定 | `hilited_margin` 单独调 |
+| 自动更新 | 有 | 关闭，以免被官方版覆盖 |
+
+另外修正了展开选字的两个问题：
+
+- 收起时数字键会被候选框抢走，`R1234.5` 这类输入打不出来。
+- 第一个候选词很长时，展开后会跳到下一行的第 2 个，而不是第 1 个。
+
+macOS 26 上可以设 `grid_background_style: blur`，保留原来的毛玻璃，不用新的玻璃效果。
+
+不写新选项时，候选框和官方源码画出来的一样。
+
+## 安装
+
+只支持 Apple 芯片。需要命令行工具，并且已装好官方版 1.1.2。
+
+```bash
+git clone -b local-glass https://github.com/L-Orchis/squirrel.git
+cd squirrel
+local/build.sh      # 编译，不需要 Xcode
+local/install.sh    # 安装，会先备份官方版
+local/restore.sh    # 换回官方版
+```
+
+`install.sh` 只会给名为 `glass_light`、`glass_dark` 的配色写入新选项。用别的配色，要自己在 `squirrel.custom.yaml` 里打开，然后重新部署：
+
+```yaml
+patch:
+  "style/candidate_list_layout": linear   # 展开选字只支持横排
+  "style/expandable_grid": true
+  "style/padding_x": 11
+  "style/padding_y": 6                    # 高度 = 字的行高 + 2 × padding_y
+  "style/hilited_margin": 3
+```
+
+全部选项和测试方法见 [local/README.md](local/README.md)。
+
+## 来源
+
+展开选字来自 leocrayon 提交给官方的 [PR 1208](https://github.com/rime/squirrel/pull/1208)，官方尚未合入。其余改动见[提交记录](https://github.com/L-Orchis/squirrel/commits/local-glass)。授权条款与官方相同，为 GPL v3。
+
+---
+
+以下是官方原文。
+
     鼠鬚管
     爲物雖微情不淺
     新詩醉墨時一揮

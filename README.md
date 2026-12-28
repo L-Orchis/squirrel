@@ -5,15 +5,15 @@
 平时是一行：
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="local/images/collapsed-dark.png">
-  <img src="local/images/collapsed-light.png" alt="收起时的候选框" width="525">
+  <source media="(prefers-color-scheme: dark)" srcset="local/images/bar-dark.png">
+  <img src="local/images/bar-light.png" alt="收起时的候选框" width="525">
 </picture>
 
 按 <kbd>↓</kbd> 或 <kbd>=</kbd> 展开：
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="local/images/expanded-dark.png">
-  <img src="local/images/expanded-light.png" alt="展开后的候选框" width="525">
+  <source media="(prefers-color-scheme: dark)" srcset="local/images/grid-dark.png">
+  <img src="local/images/grid-light.png" alt="展开后的候选框" width="525">
 </picture>
 
 ## 和官方版有什么不同
@@ -30,7 +30,9 @@
 - 收起时数字键会被候选框抢走，`R1234.5` 这类输入打不出来。
 - 第一个候选词很长时，展开后会跳到下一行的第 2 个，而不是第 1 个。
 
-macOS 26 上可以设 `grid_background_style: blur`，保留原来的毛玻璃，不用新的玻璃效果。
+### 毛玻璃
+
+官方最新的源码在 macOS 26 上换成了苹果新出的“液态玻璃”，候选框的质感会和 1.1.2 不一样。想要 1.1.2 那种毛玻璃，在配色里加一行 `grid_background_style: blur`。`install.sh` 已经替你加好。
 
 不写新选项时，候选框和官方源码画出来的一样。
 

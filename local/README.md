@@ -16,7 +16,7 @@
 
 候选框高度 = 21（15 号字行高）+ 2 × `padding_y`。现在用的是 33，即 `padding_y: 6`。
 
-`grid_background_style: blur` 在 macOS 26 上保留原来的毛玻璃，不换成新的玻璃效果。
+官方最新的源码在 macOS 26 上换成了“液态玻璃”。加上 `grid_background_style: blur`，就还是 1.1.2 那种毛玻璃。
 
 ## 修正
 

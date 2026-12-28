@@ -168,6 +168,9 @@ extension SquirrelInputController {
           !gridState.candidates.isEmpty else {
       return false
     }
+    if !gridState.isExpanded && librimeOwnsKey(rimeKeycode) {
+      return false
+    }
     let maxCols = effectiveGridMaxColumns(panel)
     _ = ensurePackedRows(panel: panel)
     if gridState.currentLayout == nil, let packed = gridState.packedRows {
@@ -249,6 +252,15 @@ extension SquirrelInputController {
 }
 
 private extension SquirrelInputController {
+  // The collapsed row is librime's own first page, so librime can resolve select keys itself. It has
+  // to see them first: its recognizer may want the key as input, as in "R1234.5" or "cC1+2".
+  func librimeOwnsKey(_ rimeKeycode: UInt32) -> Bool {
+    guard rimeKeycode >= 0x20 && rimeKeycode <= 0x7e else { return false }
+    if rimeKeycode != UInt32(XK_equal) { return true }
+    let input = rimeAPI.get_input(session).map { String(cString: $0) } ?? ""
+    return !input.allSatisfy { ("a"..."z").contains($0) || $0 == "'" }
+  }
+
   func mapGridKeyEvent(_ rimeKeycode: UInt32) -> SquirrelGridKeyEvent {
     switch Int32(rimeKeycode) {
     case XK_Down: return .down

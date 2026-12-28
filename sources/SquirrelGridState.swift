@@ -177,8 +177,7 @@ struct SquirrelGridState {
     guard let pos = locateCandidate(globalIndex, in: rows) else { return false }
     activeRow = pos.row
     activeCellIndex = pos.cell
-    let cell = rows[pos.row].cells[pos.cell]
-    preferredCenterX = cell.xOffset + cell.width / 2
+    preferredCenterX = Self.columnAnchor(in: rows[pos.row], cell: pos.cell)
     if isExpanded {
       updateViewport(totalRows: rows.count, visibleRows: visibleRows, topMargin: topMargin, bottomMargin: bottomMargin)
     }
@@ -197,6 +196,13 @@ struct SquirrelGridState {
     } else {
       activeCellIndex = 0
     }
+  }
+
+  // The first cell anchors to the left edge: the center of a long first candidate sits above the
+  // next row's second cell, so moving down would drift off the first column.
+  private static func columnAnchor(in row: SquirrelGridRow, cell index: Int) -> CGFloat {
+    let cell = row.cells[index]
+    return index == 0 ? cell.xOffset : cell.xOffset + cell.width / 2
   }
 
   func cellIndexInRow(_ row: SquirrelGridRow, matchingCenterX targetX: CGFloat?) -> Int {
@@ -245,8 +251,7 @@ struct SquirrelGridState {
     guard !rows.isEmpty, rowDelta != 0 else { return false }
     clampSelection(to: rows)
     if preferredCenterX == nil {
-      let curCell = rows[activeRow].cells[activeCellIndex]
-      preferredCenterX = curCell.xOffset + curCell.width / 2
+      preferredCenterX = Self.columnAnchor(in: rows[activeRow], cell: activeCellIndex)
     }
     let newRow = max(0, min(rows.count - 1, activeRow + rowDelta))
     guard newRow != activeRow else { return false }
@@ -262,14 +267,12 @@ struct SquirrelGridState {
     let curRow = rows[activeRow]
     if activeCellIndex + 1 < curRow.cells.count {
       activeCellIndex += 1
-      let nextCell = curRow.cells[activeCellIndex]
-      preferredCenterX = nextCell.xOffset + nextCell.width / 2
+      preferredCenterX = Self.columnAnchor(in: curRow, cell: activeCellIndex)
       return true
     } else if activeRow + 1 < rows.count {
       activeRow += 1
       activeCellIndex = 0
-      let nextCell = rows[activeRow].cells[0]
-      preferredCenterX = nextCell.xOffset + nextCell.width / 2
+      preferredCenterX = Self.columnAnchor(in: rows[activeRow], cell: 0)
       updateViewport(totalRows: rows.count, visibleRows: visibleRows, topMargin: topMargin, bottomMargin: bottomMargin)
       return true
     }
@@ -281,15 +284,13 @@ struct SquirrelGridState {
     clampSelection(to: rows)
     if activeCellIndex > 0 {
       activeCellIndex -= 1
-      let prevCell = rows[activeRow].cells[activeCellIndex]
-      preferredCenterX = prevCell.xOffset + prevCell.width / 2
+      preferredCenterX = Self.columnAnchor(in: rows[activeRow], cell: activeCellIndex)
       return true
     } else if activeRow > 0 {
       activeRow -= 1
       let prevRow = rows[activeRow]
       activeCellIndex = max(0, prevRow.cells.count - 1)
-      let prevCell = prevRow.cells[activeCellIndex]
-      preferredCenterX = prevCell.xOffset + prevCell.width / 2
+      preferredCenterX = Self.columnAnchor(in: prevRow, cell: activeCellIndex)
       updateViewport(totalRows: rows.count, visibleRows: visibleRows, topMargin: topMargin, bottomMargin: bottomMargin)
       return true
     }

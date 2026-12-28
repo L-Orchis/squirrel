@@ -317,4 +317,17 @@ final class SquirrelGridStateTests: XCTestCase {
 
     XCTAssertFalse(state.selectCandidate(globalIndex: 999, in: rows, visibleRows: 4, topMargin: 1, bottomMargin: 1))
   }
+
+  func testMovingDownFromLongFirstCandidateStaysInFirstColumn() {
+    var state = SquirrelGridState()
+    state.isExpanded = true
+    var rows = makeRows([1, 8])
+    rows[0] = SquirrelGridRow(rowIndex: 0, cells: [SquirrelGridCell(
+      globalIndex: 0, cellIndexInRow: 0, colSpan: 3, text: "我在试一试输入法", comment: "", xOffset: 0, width: 154
+    )])
+
+    XCTAssertTrue(state.applyVerticalMove(rowDelta: 1, rows: rows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(state.activeRow, 1)
+    XCTAssertEqual(state.activeCellIndex, 0)
+  }
 }

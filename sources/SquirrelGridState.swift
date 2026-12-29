@@ -40,6 +40,13 @@ struct SquirrelGridKeyContext {
   var spellerAlphabet = ""
   // "menu/alternative_select_keys" of the active schema; empty when 1-9 and 0 select candidates.
   var selectKeys = ""
+  var rawInput = ""
+  var caretByteOffset = 0
+  // Compiled "recognizer/patterns/*" regexes of the active schema.
+  var recognizerPatterns: [NSRegularExpression] = []
+  // Global index of librime's current page start (page_no * page_size) and its page_size.
+  var rimePageStart = 0
+  var rimePageSize = 5
   var maxColumns = 1
   var visibleRows = 1
   var pagingMode: SquirrelTheme.GridPagingMode = .row
@@ -48,6 +55,37 @@ struct SquirrelGridKeyContext {
   // or paging keys: bopomofo, for example, spells with digits and "-".
   func isSchemaKey(_ keyChar: String) -> Bool {
     isChordTyping || (!keyChar.isEmpty && spellerAlphabet.contains(keyChar))
+  }
+
+  // Checks whether inserting `keyChar` at `caretByteOffset` matches any schema
+  // `recognizer/patterns` regex over the newly typed character (e.g. R1234.5, N20261228, cC1+2=, url).
+  // Note: `rawInput` is the full composition string from `rimeAPI.get_input(session)`, not only
+  // the current unconfirmed tail segment, so `^`-anchored patterns match from the beginning of the full input.
+  func isRecognizerInput(_ keyChar: String) -> Bool {
+    guard !keyChar.isEmpty, !recognizerPatterns.isEmpty else { return false }
+    let utf8 = rawInput.utf8
+    let clampedOffset = max(0, min(caretByteOffset, utf8.count))
+    let utf8Index = utf8.index(utf8.startIndex, offsetBy: clampedOffset)
+    let insertIndex = utf8Index.samePosition(in: rawInput) ?? rawInput.endIndex
+    var prospective = rawInput
+    prospective.insert(contentsOf: keyChar, at: insertIndex)
+    let insertedLocation = insertIndex.utf16Offset(in: rawInput)
+    let insertedEnd = insertedLocation + keyChar.utf16.count
+    let fullRange = NSRange(location: 0, length: prospective.utf16.count)
+    for regex in recognizerPatterns {
+      var matched = false
+      regex.enumerateMatches(in: prospective, range: fullRange) { result, _, stop in
+        guard let range = result?.range, range.location != NSNotFound else { return }
+        if range.location <= insertedLocation && NSMaxRange(range) >= insertedEnd {
+          matched = true
+          stop.pointee = true
+        }
+      }
+      if matched {
+        return true
+      }
+    }
+    return false
   }
 }
 
@@ -66,6 +104,8 @@ struct SquirrelGridState {
   var selectKeys = ""
   // Schema-scoped, so it survives reset().
   var spellerAlphabet = ""
+  var recognizerPatterns: [NSRegularExpression] = []
+  var rimePageStart = 0
   var rimePageSize = 5
   // Candidates whose comments a plugin marked (see ReservedProperty.swift), by global index.
   var commentMarks: [ReservedPropertyKey: Set<Int>] = [:]
@@ -86,6 +126,7 @@ struct SquirrelGridState {
     hoveredGlobalIndex = nil
     candidates = []
     hasMore = false
+    rimePageStart = 0
     commentMarks = [:]
     packedRows = nil
     currentLayout = nil
@@ -325,7 +366,7 @@ struct SquirrelGridState {
       return .moveVertical(rowDelta: max(1, context.visibleRows))
 
     case .equal:
-      if context.isSchemaKey("=") {
+      if context.isSchemaKey("=") || (!isExpanded && context.isRecognizerInput("=")) {
         return .passThrough
       }
       if !isExpanded {
@@ -368,15 +409,37 @@ struct SquirrelGridState {
       if context.isSchemaKey(keyChar) {
         return .passThrough
       }
+      if !isExpanded && context.isRecognizerInput(keyChar) {
+        return .passThrough
+      }
       guard let slot = SquirrelGridLayoutEngine.slotIndex(for: keyChar, selectKeys: context.selectKeys, maxSlots: context.maxColumns) else {
+        return .passThrough
+      }
+      // While collapsed, if the visible slot matches librime's own current page slot 1-to-1,
+      // let librime see the key first so recognizer / Lua processors / key_binder run before
+      // librime's selector. Empty slots stay swallowed, and slots beyond librime's page_size or
+      // beyond alternative_select_keys stay handled by the grid (librime's Selector does not fall
+      // back to digits when select_keys is non-empty).
+      if !isExpanded,
+         slot < activeCells.count,
+         slot < context.rimePageSize,
+         context.selectKeys.isEmpty || slot < context.selectKeys.count,
+         activeCells[slot].globalIndex == context.rimePageStart + slot {
         return .passThrough
       }
       return selectResult(forSlot: slot, in: activeCells)
 
     case .keypadDigit(let digit):
-      // librime's selector takes keypad digits as 1-9 and 0 whatever the select keys are.
+      // librime's selector takes keypad digits as 1-9 and 0 whatever the select keys are,
+      // while librime's recognizer ignores XK_KP_* keys.
       let slot = (digit + 9) % 10
       guard slot < context.maxColumns else { return .passThrough }
+      if !isExpanded,
+         slot < activeCells.count,
+         slot < context.rimePageSize,
+         activeCells[slot].globalIndex == context.rimePageStart + slot {
+        return .passThrough
+      }
       return selectResult(forSlot: slot, in: activeCells)
 
     case .other:

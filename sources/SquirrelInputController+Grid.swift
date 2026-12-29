@@ -88,6 +88,10 @@ extension SquirrelInputController {
     let schema = SquirrelConfig()
     _ = schema.open(schemaID: schemaId, baseConfig: nil)
     gridState.spellerAlphabet = schema.getString("speller/alphabet") ?? ""
+    gridState.recognizerPatterns = schema.getStringMap("recognizer/patterns").values.compactMap { pattern in
+      guard !pattern.isEmpty else { return nil }
+      return try? NSRegularExpression(pattern: pattern)
+    }
     schema.close()
   }
 
@@ -120,6 +124,7 @@ extension SquirrelInputController {
 
     // Reserved comment marks index into librime's current page, grid cells into the whole list.
     gridState.commentMarks = specialCommentIndices.mapValues { marks in Set(marks.map { pageStart + $0 }) }
+    gridState.rimePageStart = pageStart
     gridState.rimePageSize = pageSize
     gridState.selectLabels = labels
     gridState.selectKeys = ctx.menu.select_keys.map { String(cString: $0) } ?? ""
@@ -168,22 +173,25 @@ extension SquirrelInputController {
           !gridState.candidates.isEmpty else {
       return false
     }
-    if !gridState.isExpanded && librimeOwnsKey(rimeKeycode) {
-      return false
-    }
     let maxCols = effectiveGridMaxColumns(panel)
     _ = ensurePackedRows(panel: panel)
     if gridState.currentLayout == nil, let packed = gridState.packedRows {
       gridState.currentLayout = panel.buildGridLayout(packed: packed, state: gridState)
     }
 
-    let rawLength = rimeAPI.get_input(session).map { strlen($0) } ?? 0
+    let rawInput = rimeAPI.get_input(session).map { String(cString: $0) } ?? ""
+    let caretPos = rimeAPI.get_caret_pos(session)
     let context = SquirrelGridKeyContext(
       eventModifiers: eventModifiers,
-      isCaretInsidePreedit: rimeAPI.get_caret_pos(session) < rawLength,
+      isCaretInsidePreedit: caretPos < rawInput.utf8.count,
       isChordTyping: rimeAPI.get_option(session, "_chord_typing"),
       spellerAlphabet: gridState.spellerAlphabet,
       selectKeys: gridState.selectKeys,
+      rawInput: rawInput,
+      caretByteOffset: caretPos,
+      recognizerPatterns: gridState.recognizerPatterns,
+      rimePageStart: gridState.rimePageStart,
+      rimePageSize: gridState.rimePageSize,
       maxColumns: maxCols,
       visibleRows: panel.gridVisibleRowsConfig,
       pagingMode: panel.gridPagingModeConfig
@@ -192,6 +200,10 @@ extension SquirrelInputController {
 
     switch action {
     case .passThrough:
+      // Tells Lua processors that select by digit how many candidates the collapsed row shows.
+      if !gridState.isExpanded, (0x30...0x39).contains(rimeKeycode), let shown = gridState.currentLayout?.allRows.first?.cells.count {
+        rimeAPI.set_property(session, "visible_candidates", String(shown))
+      }
       return false
     case .consumedNoChange:
       return true
@@ -252,15 +264,6 @@ extension SquirrelInputController {
 }
 
 private extension SquirrelInputController {
-  // The collapsed row is librime's own first page, so librime can resolve select keys itself. It has
-  // to see them first: its recognizer may want the key as input, as in "R1234.5" or "cC1+2".
-  func librimeOwnsKey(_ rimeKeycode: UInt32) -> Bool {
-    guard rimeKeycode >= 0x20 && rimeKeycode <= 0x7e else { return false }
-    if rimeKeycode != UInt32(XK_equal) { return true }
-    let input = rimeAPI.get_input(session).map { String(cString: $0) } ?? ""
-    return !input.allSatisfy { ("a"..."z").contains($0) || $0 == "'" }
-  }
-
   func mapGridKeyEvent(_ rimeKeycode: UInt32) -> SquirrelGridKeyEvent {
     switch Int32(rimeKeycode) {
     case XK_Down: return .down
